@@ -21,7 +21,6 @@ export default function PhotoUpload({ photos, onAdd, onDelete, label }) {
         type="file"
         accept="image/*"
         multiple
-        capture="environment"
         className="hidden"
         onChange={handleFiles}
       />

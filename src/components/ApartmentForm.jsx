@@ -58,7 +58,7 @@ export default function ApartmentForm({ onSave, onCancel, initial }) {
 
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-              Data de livraison
+              Data de entrega
             </label>
             <input
               type="date"

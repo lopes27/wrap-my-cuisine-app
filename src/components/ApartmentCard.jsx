@@ -25,7 +25,7 @@ export default function ApartmentCard({ apartment, onClick }) {
       {apartment.deliveryDate && (
         <div className="flex items-center gap-1.5 text-xs text-gray-500 mb-3">
           <CalendarDays size={13} />
-          <span>Livraison: {formatDate(apartment.deliveryDate)}</span>
+          <span>Entrega: {formatDate(apartment.deliveryDate)}</span>
         </div>
       )}
 
