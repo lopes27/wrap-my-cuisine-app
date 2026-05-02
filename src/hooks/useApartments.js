@@ -1,26 +1,48 @@
 import { useState, useEffect } from 'react'
+import { loadApartments, saveApartment, removeApartment } from '../utils/storage'
 
-const STORAGE_KEY = 'wrap-ma-cuisine-apartments'
-
-function loadFromStorage() {
-  try {
-    const data = localStorage.getItem(STORAGE_KEY)
-    return data ? JSON.parse(data) : []
-  } catch {
-    return []
-  }
-}
-
-function saveToStorage(apartments) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(apartments))
-}
+const LEGACY_KEY = 'wrap-ma-cuisine-apartments'
 
 export function useApartments() {
-  const [apartments, setApartments] = useState(loadFromStorage)
+  const [apartments, setApartments] = useState([])
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    saveToStorage(apartments)
-  }, [apartments])
+    async function init() {
+      try {
+        let data = await loadApartments()
+
+        // Migrate data from old localStorage storage if IndexedDB is empty
+        if (data.length === 0) {
+          const legacy = localStorage.getItem(LEGACY_KEY)
+          if (legacy) {
+            try {
+              const parsed = JSON.parse(legacy)
+              if (parsed.length > 0) {
+                await Promise.all(parsed.map(apt => saveApartment(apt)))
+                data = parsed
+                localStorage.removeItem(LEGACY_KEY)
+              }
+            } catch {
+              // Migration failed — start fresh
+            }
+          }
+        }
+
+        setApartments(data.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)))
+      } catch (err) {
+        console.error('Erro ao carregar dados:', err)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    init()
+  }, [])
+
+  function persist(apt) {
+    saveApartment(apt).catch(err => console.error('Erro ao salvar:', err))
+  }
 
   function addApartment(data) {
     const apt = {
@@ -36,17 +58,24 @@ export function useApartments() {
       createdAt: new Date().toISOString(),
     }
     setApartments(prev => [apt, ...prev])
+    persist(apt)
     return apt.id
   }
 
   function updateApartment(id, updates) {
     setApartments(prev =>
-      prev.map(apt => apt.id === id ? { ...apt, ...updates } : apt)
+      prev.map(apt => {
+        if (apt.id !== id) return apt
+        const updated = { ...apt, ...updates }
+        persist(updated)
+        return updated
+      })
     )
   }
 
   function deleteApartment(id) {
     setApartments(prev => prev.filter(apt => apt.id !== id))
+    removeApartment(id).catch(err => console.error('Erro ao excluir:', err))
   }
 
   function addObservation(id, text) {
@@ -56,21 +85,23 @@ export function useApartments() {
       createdAt: new Date().toISOString(),
     }
     setApartments(prev =>
-      prev.map(apt =>
-        apt.id === id
-          ? { ...apt, observations: [...apt.observations, obs] }
-          : apt
-      )
+      prev.map(apt => {
+        if (apt.id !== id) return apt
+        const updated = { ...apt, observations: [...apt.observations, obs] }
+        persist(updated)
+        return updated
+      })
     )
   }
 
   function deleteObservation(aptId, obsId) {
     setApartments(prev =>
-      prev.map(apt =>
-        apt.id === aptId
-          ? { ...apt, observations: apt.observations.filter(o => o.id !== obsId) }
-          : apt
-      )
+      prev.map(apt => {
+        if (apt.id !== aptId) return apt
+        const updated = { ...apt, observations: apt.observations.filter(o => o.id !== obsId) }
+        persist(updated)
+        return updated
+      })
     )
   }
 
@@ -81,26 +112,29 @@ export function useApartments() {
       createdAt: new Date().toISOString(),
     }
     setApartments(prev =>
-      prev.map(apt =>
-        apt.id === aptId
-          ? { ...apt, [field]: [...apt[field], photo] }
-          : apt
-      )
+      prev.map(apt => {
+        if (apt.id !== aptId) return apt
+        const updated = { ...apt, [field]: [...apt[field], photo] }
+        persist(updated)
+        return updated
+      })
     )
   }
 
   function deletePhoto(aptId, field, photoId) {
     setApartments(prev =>
-      prev.map(apt =>
-        apt.id === aptId
-          ? { ...apt, [field]: apt[field].filter(p => p.id !== photoId) }
-          : apt
-      )
+      prev.map(apt => {
+        if (apt.id !== aptId) return apt
+        const updated = { ...apt, [field]: apt[field].filter(p => p.id !== photoId) }
+        persist(updated)
+        return updated
+      })
     )
   }
 
   return {
     apartments,
+    loading,
     addApartment,
     updateApartment,
     deleteApartment,

@@ -9,6 +9,7 @@ import ApartmentForm from './components/ApartmentForm'
 export default function App() {
   const {
     apartments,
+    loading,
     addApartment,
     updateApartment,
     deleteApartment,
@@ -24,6 +25,17 @@ export default function App() {
   const [filter, setFilter] = useState('all')
 
   const selected = apartments.find(a => a.id === selectedId)
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+          <p className="text-sm text-gray-400">Carregando...</p>
+        </div>
+      </div>
+    )
+  }
 
   if (selected) {
     return (

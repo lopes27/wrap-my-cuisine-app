@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   ArrowLeft, Pencil, Trash2, Plus, Clock, ChevronDown
 } from 'lucide-react'
@@ -21,6 +21,26 @@ export default function ApartmentDetail({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [newObs, setNewObs] = useState('')
   const [statusOpen, setStatusOpen] = useState(false)
+  const [localNotes, setLocalNotes] = useState(apartment.initialNotes ?? '')
+
+  const statusRef = useRef(null)
+
+  // Reset local notes when switching to a different apartment
+  useEffect(() => {
+    setLocalNotes(apartment.initialNotes ?? '')
+  }, [apartment.id])
+
+  // Close status dropdown on outside click
+  useEffect(() => {
+    if (!statusOpen) return
+    function handleClickOutside(e) {
+      if (statusRef.current && !statusRef.current.contains(e.target)) {
+        setStatusOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [statusOpen])
 
   function handleSaveEdit(data) {
     onUpdate(apartment.id, data)
@@ -41,6 +61,12 @@ export default function ApartmentDetail({
   function handleStatusChange(status) {
     onUpdate(apartment.id, { status })
     setStatusOpen(false)
+  }
+
+  function handleNotesBlur() {
+    if (localNotes !== apartment.initialNotes) {
+      onUpdate(apartment.id, { initialNotes: localNotes })
+    }
   }
 
   return (
@@ -88,13 +114,13 @@ export default function ApartmentDetail({
           <div className="space-y-3">
             {apartment.deliveryDate && (
               <div className="flex justify-between items-center">
-                <span className="text-sm text-gray-500">Livraison</span>
+                <span className="text-sm text-gray-500">Entrega</span>
                 <span className="text-sm font-semibold text-gray-900">{formatDate(apartment.deliveryDate)}</span>
               </div>
             )}
             <div className="flex justify-between items-center">
               <span className="text-sm text-gray-500">Status</span>
-              <div className="relative">
+              <div className="relative" ref={statusRef}>
                 <button
                   type="button"
                   onClick={() => setStatusOpen(v => !v)}
@@ -138,8 +164,9 @@ export default function ApartmentDetail({
         <section className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
           <h2 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Anotações iniciais</h2>
           <textarea
-            value={apartment.initialNotes ?? ''}
-            onChange={e => onUpdate(apartment.id, { initialNotes: e.target.value })}
+            value={localNotes}
+            onChange={e => setLocalNotes(e.target.value)}
+            onBlur={handleNotesBlur}
             placeholder="O que você viu ao chegar no apartamento..."
             rows={4}
             className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
